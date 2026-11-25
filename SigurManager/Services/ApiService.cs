@@ -14,10 +14,7 @@ namespace SigurManager.Services
 
         public ApiService(HttpClient httpClient)
         {
-            _httpClient = new HttpClient
-            {
-                BaseAddress = new Uri("https://api.sigur.com/")
-            };
+            _httpClient = httpClient;
 
         }
 
