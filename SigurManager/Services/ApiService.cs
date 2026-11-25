@@ -15,29 +15,40 @@ namespace SigurManager.Services
         public ApiService(HttpClient httpClient)
         {
             _httpClient = httpClient;
-
         }
+        public async Task<T?> HandleResponsesAsync<T>(HttpResponseMessage response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                string errorMessage = await response.Content.ReadAsStringAsync();
 
-        public async Task<T?> GetAsync<T>(string endpoint)
-            {
-            var response = await _httpClient.GetAsync(endpoint);
-            if (response.IsSuccessStatusCode)
-            {
-                var json = await response.Content.ReadAsStringAsync();
-                return System.Text.Json.JsonSerializer.Deserialize<T>(json);
+                string message = response.StatusCode switch
+                { 
+                  System.Net.HttpStatusCode.BadRequest => $"Bad request: {errorMessage}",
+                  System.Net.HttpStatusCode.Unauthorized => "Unauthorized: authentication required or token is invalid.",
+                  System.Net.HttpStatusCode.Forbidden => "Forbidden access.",
+                  System.Net.HttpStatusCode.NotFound => "Resource not found.",
+                  System.Net.HttpStatusCode.InternalServerError => $"Internal server error: {errorMessage}",
+                  _ => $"Unexpected error: {response.StatusCode} - {errorMessage}"
+                };
+                throw new HttpRequestException(
+                    $"{message}\n Additional information: {errorMessage}",
+                    null,
+                    response.StatusCode);
+
             }
             return await response.Content.ReadFromJsonAsync<T>();
+        }   
+        public async Task<T?> GetAsync<T>(string endpoint)
+        {
+            var response = await _httpClient.GetAsync(endpoint);
+            return await HandleResponsesAsync<T>(response);
         }
 
         public async Task<T?> PostAsync<T>(string endpoint, object data)
         {
             var response = await _httpClient.PostAsJsonAsync(endpoint, data);
-            if (response.IsSuccessStatusCode)
-            {
-                var json = await response.Content.ReadAsStringAsync();
-                return System.Text.Json.JsonSerializer.Deserialize<T>(json);
-            }
-            return await response.Content.ReadFromJsonAsync<T>();
+            return await HandleResponsesAsync<T>(response);
         }
 
         public void SetAuthorizationHeader(string token)
