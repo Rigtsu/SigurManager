@@ -4,9 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace SigurManager.Models
+namespace SigurManager.Models.Employees
 {
-    internal class ContactDetails
+    internal class Identifiers
     {
     }
 }
