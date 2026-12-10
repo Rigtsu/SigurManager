@@ -62,3 +62,5 @@ namespace SigurManager.Models.Employees
         public bool? IsGlobal { get; set; }
     }
 }
+
+

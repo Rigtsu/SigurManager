@@ -14,3 +14,5 @@ namespace SigurManager.Models.Employees
         public DateTimeOffset? EntranceTime { get; set; }
     }
 }
+
+

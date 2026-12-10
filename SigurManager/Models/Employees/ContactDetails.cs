@@ -14,3 +14,5 @@ namespace SigurManager.Models.Employees
         public bool? Preferable { get; set; }
     }
 }
+
+

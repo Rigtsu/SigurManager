@@ -29,3 +29,5 @@ namespace SigurManager.Models.Employees
         public DateTimeOffset? ExpirationTime { get; set; }
     }
 }
+
+

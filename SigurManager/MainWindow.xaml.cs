@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using SigurManager.Models.Authorization;
 using SigurManager.Services;
 using System.Windows;
@@ -7,11 +8,13 @@ namespace SigurManager
     public partial class MainWindow : Window
     {
         private readonly AuthService _authService;
+        private readonly IServiceProvider _serviceProvider;
 
-        public MainWindow(AuthService authService)
+        public MainWindow(AuthService authService, IServiceProvider serviceProvider)
         {
             InitializeComponent();
             _authService = authService;
+            _serviceProvider = serviceProvider;
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)
@@ -53,7 +56,7 @@ namespace SigurManager
                     Password = password
                 });
                 MessageBox.Show(this, "Тестовый токен получен и установлен.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Information);
-                ReportsWindow reportsWindow = new();
+                ReportsWindow reportsWindow = _serviceProvider.GetRequiredService<ReportsWindow>();
                 Application.Current.MainWindow = reportsWindow;
                 reportsWindow.Show();
                 Close();

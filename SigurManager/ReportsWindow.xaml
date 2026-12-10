@@ -163,11 +163,13 @@
 
             <Button Grid.Row="1"
                     Grid.Column="0"
+                    x:Name="GetReportButton"
                     Content="Получить отчет"
                     Width="160"
                     Height="34"
                     HorizontalAlignment="Left"
-                    Margin="24,0,0,24" />
+                    Margin="24,0,0,24"
+                    Click="GetReportButton_Click" />
         </Grid>
     </Grid>
 </Window>
