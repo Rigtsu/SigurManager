@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -38,6 +38,7 @@ namespace SigurManager
                     .ConfigureServices((context, services) =>
                     {
                         IConfiguration configuration = context.Configuration;
+                        services.AddSingleton<AuthTokenProvider>();
 
                         services.AddHttpClient<ApiService>(client =>
                         {
@@ -56,7 +57,7 @@ namespace SigurManager
                 await _host.StartAsync();
 
 
-                MainWindow mainWindow = new MainWindow();
+                MainWindow mainWindow = ActivatorUtilities.CreateInstance<MainWindow>(_host.Services);
                 mainWindow.Show();
             }
             catch (Exception ex)
@@ -81,3 +82,4 @@ namespace SigurManager
 
     }
 }
+
