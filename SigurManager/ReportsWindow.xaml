@@ -1,0 +1,186 @@
+<Window x:Class="SigurManager.ReportsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        mc:Ignorable="d"
+        Title="Sigur Manager"
+        Height="450"
+        Width="800"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        ResizeMode="CanResize">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="40"
+                            ResizeBorderThickness="6"
+                            CornerRadius="0"
+                            GlassFrameThickness="0" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <Style x:Key="TitleBarButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="46" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Background" Value="#FF5A00" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#E65000" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="#CC4800" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Background="#FF5A00">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Text="Sigur Manager"
+                       Margin="14,0,0,0"
+                       VerticalAlignment="Center"
+                       Foreground="White"
+                       FontSize="14"
+                       FontWeight="SemiBold" />
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Style="{StaticResource TitleBarButtonStyle}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="MinimizeButton_Click"
+                        AutomationProperties.Name="Свернуть">
+                    <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                </Button>
+                <Button Style="{StaticResource TitleBarButtonStyle}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="MaximizeButton_Click"
+                        AutomationProperties.Name="Развернуть или восстановить">
+                    <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                </Button>
+                <Button Style="{StaticResource TitleBarButtonStyle}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="CloseButton_Click"
+                        AutomationProperties.Name="Закрыть">
+                    <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0"
+                        Grid.Column="0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="24">
+                <TextBlock Text="Тип отчета:"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,8" />
+
+                <RadioButton x:Name="PersonnelReportRadioButton"
+                             Content="Список персонала"
+                             Tag="Personnel"
+                             GroupName="ReportType"
+                             IsChecked="True"
+                             Margin="0,0,0,4" />
+                <RadioButton x:Name="FleetReportRadioButton"
+                             Content="Автопарк (список выездов)"
+                             Tag="Fleet"
+                             GroupName="ReportType"
+                             Margin="0,0,0,4" />
+                <RadioButton x:Name="WorkDisciplineReportRadioButton"
+                             Content="Отчет о рабочей дисциплине"
+                             Tag="WorkDiscipline"
+                             GroupName="ReportType" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="0"
+                        Grid.Column="1"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Top"
+                        Margin="24">
+                <TextBlock Text="Параметр отчета:"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,8" />
+                <StackPanel x:Name="PersonnelOptionsPanel"
+                            Margin="0,0,0,12">
+                    <Button x:Name="SelectPersonnelButton"
+                            Content="Выбор персонала"
+                            HorizontalAlignment="Left"
+                            Padding="10,4"
+                            Margin="0,0,0,8" />
+                    <CheckBox Content="Сокращать ФИО до фамилии и инициалов"
+                              Margin="0,0,0,4" />
+                    <CheckBox Content="Колонка &quot;Точки доступа&quot;"
+                              Margin="0,0,0,4" />
+                    <CheckBox Content="Колонка &quot;Примечание&quot;"
+                              Margin="0,0,0,4" />
+                    <CheckBox Content="Показывать вложенность отдела" />
+                </StackPanel>
+                <TextBlock Text="Папка для сохранения:"
+                           Margin="0,0,0,4" />
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Right"
+                            Content="Выбрать..."
+                            Margin="8,0,0,0"
+                            Padding="10,4"
+                            Click="BrowseFolderButton_Click" />
+                    <TextBox x:Name="FolderPathTextBox"
+                             VerticalContentAlignment="Center" Width="324" />
+                </DockPanel>
+            </StackPanel>
+
+            <Button Grid.Row="1"
+                    Grid.Column="0"
+                    Content="Получить отчет"
+                    Width="160"
+                    Height="34"
+                    HorizontalAlignment="Left"
+                    Margin="24,0,0,24" />
+        </Grid>
+    </Grid>
+</Window>
+
+
+
+
+
+
+
+
+
+
+
+
+

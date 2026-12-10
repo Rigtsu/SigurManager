@@ -1,15 +1,16 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Text.Json.Serialization;
 
 namespace SigurManager.Models.Employees
 {
     internal class Vehicle
     {
-        public int Id { get; set; }
-        public string Name { get; set; }
+        [JsonPropertyName("id")]
+        public long? Id { get; set; }
 
+        [JsonPropertyName("lpNumber")]
+        public string? LpNumber { get; set; }
+
+        [JsonPropertyName("verificationPin")]
+        public string? VerificationPin { get; set; }
     }
 }

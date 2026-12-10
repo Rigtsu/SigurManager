@@ -1,12 +1,31 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Text.Json.Serialization;
 
 namespace SigurManager.Models.Employees
 {
     internal class Identifiers
     {
+        [JsonPropertyName("type")]
+        public string? Type { get; set; }
+
+        [JsonPropertyName("format")]
+        public string? Format { get; set; }
+
+        [JsonPropertyName("value")]
+        public string? Value { get; set; }
+
+        [JsonPropertyName("formattedValue")]
+        public string? FormattedValue { get; set; }
+
+        [JsonPropertyName("encodedValue")]
+        public string? EncodedValue { get; set; }
+
+        [JsonPropertyName("image")]
+        public string? Image { get; set; }
+
+        [JsonPropertyName("startTime")]
+        public DateTimeOffset? StartTime { get; set; }
+
+        [JsonPropertyName("expirationTime")]
+        public DateTimeOffset? ExpirationTime { get; set; }
     }
 }

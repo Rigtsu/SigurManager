@@ -39,7 +39,7 @@ namespace SigurManager
 
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
             {
-                StatusTextBlock.Text = "Введите имя пользователя и пароль.";
+                MessageBox.Show(this, "Введите имя пользователя и пароль.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -52,16 +52,19 @@ namespace SigurManager
                     Username = username,
                     Password = password
                 });
-
-                StatusTextBlock.Text = "Успешно: тестовый токен получен и установлен.";
+                MessageBox.Show(this, "Тестовый токен получен и установлен.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Information);
+                ReportsWindow reportsWindow = new();
+                Application.Current.MainWindow = reportsWindow;
+                reportsWindow.Show();
+                Close();
             }
             catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                StatusTextBlock.Text = "Неправильный логин или пароль.";
+                MessageBox.Show(this, "Неправильный логин или пароль.", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                StatusTextBlock.Text = $"Ошибка авторизации: {ex.Message}";
+                MessageBox.Show(this, $"Ошибка авторизации: {ex.Message}", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -71,6 +74,8 @@ namespace SigurManager
         }
     }
 }
+
+
 
 
 

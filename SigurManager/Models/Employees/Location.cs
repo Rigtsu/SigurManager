@@ -1,12 +1,16 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using System.Text.Json.Serialization;
 
 namespace SigurManager.Models.Employees
 {
     internal class Location
     {
+        [JsonPropertyName("zoneId")]
+        public long? ZoneId { get; set; }
+
+        [JsonPropertyName("zoneName")]
+        public string? ZoneName { get; set; }
+
+        [JsonPropertyName("entranceTime")]
+        public DateTimeOffset? EntranceTime { get; set; }
     }
 }
