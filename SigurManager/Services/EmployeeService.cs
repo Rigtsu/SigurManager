@@ -47,6 +47,53 @@ namespace SigurManager.Services
             return employees;
         }
 
+        internal async Task<Dictionary<long, List<PersonnelPass>>> GetEmployeeCardsAsync()
+        {
+            const int pageSize = 3000;
+            List<EmployeeCardBinding> bindings = [];
+            int offset = 0;
+            while (true)
+            {
+                var page = await _apiService.GetAsync<List<EmployeeCardBinding>>(
+                    $"/api/v1/bindings/employees-cards?limit={pageSize}&offset={offset}");
+                if (page is null || page.Count == 0)
+                    break;
+                bindings.AddRange(page);
+                if (page.Count < pageSize)
+                    break;
+                offset += page.Count;
+            }
+
+            var cards = new Dictionary<long, Card>();
+            foreach (long[] ids in bindings.Where(binding => binding.CardId.HasValue)
+                         .Select(binding => binding.CardId!.Value).Distinct().Chunk(100))
+            {
+                string filters = string.Join("&", ids.Select(id => $"id={id}"));
+                offset = 0;
+                while (true)
+                {
+                    var page = await _apiService.GetAsync<List<Card>>(
+                        $"/api/v1/cards?{filters}&limit={pageSize}&offset={offset}");
+                    if (page is null || page.Count == 0)
+                        break;
+                    foreach (Card card in page)
+                        if (card.Id is long id)
+                            cards[id] = card;
+                    if (page.Count < pageSize)
+                        break;
+                    offset += page.Count;
+                }
+            }
+
+            return bindings.Where(binding => binding.EmployeeId.HasValue && binding.CardId.HasValue)
+                .GroupBy(binding => binding.EmployeeId!.Value)
+                .ToDictionary(group => group.Key, group => group.Select(binding =>
+                {
+                    cards.TryGetValue(binding.CardId!.Value, out Card? card);
+                    return new PersonnelPass(card?.FormattedValue ?? card?.Value,
+                        binding.Format ?? card?.Format, binding.StartDate, binding.ExpirationDate);
+                }).ToList());
+        }
         internal async Task<Dictionary<long, string>> GetEmployeeCreationOperatorsAsync()
         {
             Dictionary<long, string> operatorsByEmployeeId = [];
@@ -75,29 +122,32 @@ namespace SigurManager.Services
             return operatorsByEmployeeId;
         }
 
-        internal async Task<Dictionary<long, string>> GetDepartmentPathsAsync()
+        internal async Task<List<Department>> GetDepartmentsAsync()
         {
             Dictionary<long, Department> departments = [];
             int offset = 0;
             const int pageSize = 3000;
-
             while (true)
             {
                 List<Department>? page = await _apiService.GetAsync<List<Department>>(
                     $"{DepartmentsEndpoint}?limit={pageSize}&offset={offset}");
                 if (page is null || page.Count == 0)
                     break;
-
                 foreach (Department department in page)
                     if (department.Id is long id)
                         departments[id] = department;
-
                 if (page.Count < pageSize)
                     break;
-
                 offset += page.Count;
             }
+            return departments.Values.ToList();
+        }
 
+        internal async Task<Dictionary<long, string>> GetDepartmentPathsAsync()
+        {
+            Dictionary<long, Department> departments = (await GetDepartmentsAsync())
+                .Where(department => department.Id.HasValue)
+                .ToDictionary(department => department.Id!.Value);
             Dictionary<long, string> paths = [];
             foreach (long id in departments.Keys)
             {

@@ -151,7 +151,7 @@
                            Margin="0,0,0,8" />
                 <StackPanel x:Name="PersonnelOptionsPanel"
                             Margin="0,0,0,12">
-                    <Button x:Name="SelectPersonnelButton"
+                    <Button x:Name="SelectPersonnelButton" Click="SelectPersonnelButton_Click"
                             Content="Выбор персонала"
                             HorizontalAlignment="Left"
                             Padding="10,4"

@@ -25,6 +25,7 @@ namespace SigurManager
         private readonly IServiceProvider _serviceProvider;
         private readonly UserPreferencesStore _preferences;
         private ReportType _selectedReportType = ReportType.Personnel;
+        private HashSet<long>? _selectedEmployeeIds;
 
         public ReportsWindow(EmployeeService employeeService, UserPreferencesStore preferences, IServiceProvider serviceProvider)
         {
@@ -114,6 +115,30 @@ namespace SigurManager
                 : Visibility.Collapsed;
         }
 
+        private async void SelectPersonnelButton_Click(object sender, RoutedEventArgs e)
+        {
+            SelectPersonnelButton.IsEnabled = false;
+            try
+            {
+                var departments = await _employeeService.GetDepartmentsAsync();
+                var employees = await _employeeService.GetEmployeesAsync();
+                var window = new PersonnelSelectionWindow(departments, employees, _selectedEmployeeIds) { Owner = this };
+                if (window.ShowDialog() == true)
+                {
+                    _selectedEmployeeIds = window.SelectedEmployeeIds;
+                    SelectPersonnelButton.ToolTip = $"Выбрано сотрудников: {_selectedEmployeeIds.Count}";
+                }
+            }
+            catch (Exception ex)
+            {
+                AppDialog.Show(this, "Не удалось загрузить персонал: " + ex.Message,
+                    "Выбор персонала", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                SelectPersonnelButton.IsEnabled = true;
+            }
+        }
         private void FolderPathTextBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             _reportFolders[_selectedReportType] = FolderPathTextBox.Text;
@@ -159,7 +184,26 @@ namespace SigurManager
                 bool includeDescription = IncludeDescriptionCheckBox.IsChecked == true;
                 bool includeAccessPoints = IncludeAccessPointsCheckBox.IsChecked == true;
                 List<Employee> employees = await _employeeService.GetEmployeesAsync();
+                if (_selectedEmployeeIds is not null)
+                    employees = employees.Where(employee => employee.Id is long id && _selectedEmployeeIds.Contains(id)).ToList();
+                if (employees.Count == 0)
+                {
+                    AppDialog.Show(this, "Нет выбранных сотрудников для отчёта.", "Список персонала",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
                 Dictionary<long, string> operatorsByEmployeeId = await _employeeService.GetEmployeeCreationOperatorsAsync();
+                Dictionary<long, List<PersonnelPass>> cardsByEmployeeId;
+                try
+                {
+                    cardsByEmployeeId = await _employeeService.GetEmployeeCardsAsync();
+                }
+                catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+                {
+                    cardsByEmployeeId = [];
+                    AppDialog.Show(this, "Сервер не предоставил маршрут карт. В отчёте будут использованы доступные идентификаторы сотрудников.",
+                        "Карты недоступны", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
                 Dictionary<long, string>? departmentPaths = showDepartmentHierarchy
                     ? await _employeeService.GetDepartmentPathsAsync()
                     : null;
@@ -172,6 +216,7 @@ namespace SigurManager
                 await Task.Run(() => CreatePersonnelReport(
                     employees,
                     operatorsByEmployeeId,
+                    cardsByEmployeeId,
                     shortenNames,
                     includeDescription,
                     departmentPaths,
@@ -228,6 +273,7 @@ namespace SigurManager
         private static void CreatePersonnelReport(
             IReadOnlyCollection<Employee> employees,
             IReadOnlyDictionary<long, string> operatorsByEmployeeId,
+            IReadOnlyDictionary<long, List<PersonnelPass>> cardsByEmployeeId,
             bool shortenNames,
             bool includeDescription,
             IReadOnlyDictionary<long, string>? departmentPaths,
@@ -255,46 +301,54 @@ namespace SigurManager
             foreach (Employee employee in employees)
             {
                 Identifiers? identifier = employee.Identifiers?.FirstOrDefault();
-                worksheet.Cell(row, 1).Value = "Employee";
-                worksheet.Cell(row, 2).Value = shortenNames ? ShortenEmployeeName(employee.Name) : employee.Name;
-                worksheet.Cell(row, 3).Value = employee.DepartmentId is long departmentId &&
-                    departmentPaths is not null && departmentPaths.TryGetValue(departmentId, out string? departmentPath)
-                    ? departmentPath
-                    : employee.DepartmentName;
-                worksheet.Cell(row, 4).Value = employee.PositionName;
-                worksheet.Cell(row, 5).Value = employee.TabId;
-                worksheet.Cell(row, 6).Value = employee.IsBlocked switch
+                List<PersonnelPass> passes = employee.Id is long cardEmployeeId &&
+                    cardsByEmployeeId.TryGetValue(cardEmployeeId, out var employeeCards) && employeeCards.Count > 0
+                    ? employeeCards
+                    : [new PersonnelPass(identifier?.FormattedValue ?? identifier?.Value,
+                        identifier?.Type ?? identifier?.Format, identifier?.StartTime, identifier?.ExpirationTime)];
+                foreach (PersonnelPass pass in passes)
                 {
-                    true => "Заблокирован",
-                    false => "Активен",
-                    null => employee.Status
-                };
-                worksheet.Cell(row, 7).Value = identifier?.FormattedValue ?? identifier?.Value;
-                worksheet.Cell(row, 8).Value = identifier?.Type ?? identifier?.Format;
-                if (identifier?.StartTime is DateTimeOffset startTime)
-                {
-                    worksheet.Cell(row, 9).Value = startTime.LocalDateTime;
-                    worksheet.Cell(row, 9).Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
+                    worksheet.Cell(row, 1).Value = "Employee";
+                    worksheet.Cell(row, 2).Value = shortenNames ? ShortenEmployeeName(employee.Name) : employee.Name;
+                    worksheet.Cell(row, 3).Value = employee.DepartmentId is long departmentId &&
+                        departmentPaths is not null && departmentPaths.TryGetValue(departmentId, out string? departmentPath)
+                        ? departmentPath
+                        : employee.DepartmentName;
+                    worksheet.Cell(row, 4).Value = employee.PositionName;
+                    worksheet.Cell(row, 5).Value = employee.TabId;
+                    worksheet.Cell(row, 6).Value = employee.IsBlocked switch
+                    {
+                        true => "Заблокирован",
+                        false => "Активен",
+                        null => employee.Status
+                    };
+                    worksheet.Cell(row, 7).Value = pass.Number;
+                    worksheet.Cell(row, 8).Value = pass.Type;
+                    if (pass.Start is DateTimeOffset startTime)
+                    {
+                        worksheet.Cell(row, 9).Value = startTime.LocalDateTime;
+                        worksheet.Cell(row, 9).Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
+                    }
+                    if (pass.End is DateTimeOffset expirationTime)
+                    {
+                        worksheet.Cell(row, 10).Value = expirationTime.LocalDateTime;
+                        worksheet.Cell(row, 10).Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
+                    }
+                    ContactDetails? phone = employee.ContactDetails?
+                        .Where(contact => contact.Type is "SMS" or "VIBER")
+                        .OrderByDescending(contact => contact.Preferable == true)
+                        .FirstOrDefault();
+                    worksheet.Cell(row, 11).Value = phone?.Value;
+    
+                    if (employee.Id is long employeeId && operatorsByEmployeeId.TryGetValue(employeeId, out string? operatorLogin))
+                        worksheet.Cell(row, 12).Value = operatorLogin;
+                    if (accessPointsColumn is int pointColumn && employee.Id is long pointEmployeeId &&
+                        accessPoints!.TryGetValue(pointEmployeeId, out string? pointNames))
+                        worksheet.Cell(row, pointColumn).Value = pointNames;
+                    if (descriptionColumn is int noteColumn)
+                        worksheet.Cell(row, noteColumn).Value = employee.Description;
+                    row++;
                 }
-                if (identifier?.ExpirationTime is DateTimeOffset expirationTime)
-                {
-                    worksheet.Cell(row, 10).Value = expirationTime.LocalDateTime;
-                    worksheet.Cell(row, 10).Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
-                }
-                ContactDetails? phone = employee.ContactDetails?
-                    .Where(contact => contact.Type is "SMS" or "VIBER")
-                    .OrderByDescending(contact => contact.Preferable == true)
-                    .FirstOrDefault();
-                worksheet.Cell(row, 11).Value = phone?.Value;
-
-                if (employee.Id is long employeeId && operatorsByEmployeeId.TryGetValue(employeeId, out string? operatorLogin))
-                    worksheet.Cell(row, 12).Value = operatorLogin;
-                if (accessPointsColumn is int pointColumn && employee.Id is long pointEmployeeId &&
-                    accessPoints!.TryGetValue(pointEmployeeId, out string? pointNames))
-                    worksheet.Cell(row, pointColumn).Value = pointNames;
-                if (descriptionColumn is int noteColumn)
-                    worksheet.Cell(row, noteColumn).Value = employee.Description;
-                row++;
             }
             worksheet.SheetView.FreezeRows(5);
             worksheet.Range(5, 1, Math.Max(5, row - 1), headers.Count);
