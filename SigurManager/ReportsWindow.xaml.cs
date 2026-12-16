@@ -15,9 +15,7 @@ namespace SigurManager
     {
         private enum ReportType
         {
-            Personnel,
-            Fleet,
-            WorkDiscipline
+            Personnel
         }
 
         private readonly Dictionary<ReportType, string?> _reportFolders = new();
@@ -48,8 +46,6 @@ namespace SigurManager
             Closing += (_, _) => SaveReportOptions();
 
             PersonnelReportRadioButton.Checked += ReportTypeRadioButton_Checked;
-            FleetReportRadioButton.Checked += ReportTypeRadioButton_Checked;
-            WorkDisciplineReportRadioButton.Checked += ReportTypeRadioButton_Checked;
 
             FolderPathTextBox.Text = _reportFolders.GetValueOrDefault(_selectedReportType) ?? string.Empty;
             PersonnelOptionsPanel.Visibility = Visibility.Visible;

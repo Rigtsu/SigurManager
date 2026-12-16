@@ -129,15 +129,6 @@
                              GroupName="ReportType"
                              IsChecked="True"
                              Margin="0,0,0,4" />
-                <RadioButton x:Name="FleetReportRadioButton"
-                             Content="Автопарк (список выездов)"
-                             Tag="Fleet"
-                             GroupName="ReportType"
-                             Margin="0,0,0,4" />
-                <RadioButton x:Name="WorkDisciplineReportRadioButton"
-                             Content="Отчет о рабочей дисциплине"
-                             Tag="WorkDiscipline"
-                             GroupName="ReportType" />
             </StackPanel>
 
             <StackPanel x:Name="ReportParametersPanel" Grid.Row="0"
