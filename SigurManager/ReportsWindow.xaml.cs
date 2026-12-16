@@ -30,6 +30,7 @@ namespace SigurManager
         {
             InitializeComponent();
             MaximizedWindowBounds.Attach(this);
+            LayoutUpdated += UpdateMinimumContentWidth;
             _employeeService = employeeService;
             _serviceProvider = serviceProvider;
             _preferences = preferences;
@@ -54,6 +55,22 @@ namespace SigurManager
             FolderPathTextBox.TextChanged += FolderPathTextBox_TextChanged;
         }
 
+        private void UpdateMinimumContentWidth(object? sender, EventArgs e)
+        {
+            if (ReportTypePanel is null || ReportParametersPanel is null || GetReportButton is null)
+                return;
+
+            // Auto-колонки измеряют панели по содержимому. DesiredSize включает их отступы.
+            double leftWidth = Math.Max(ReportTypePanel.DesiredSize.Width, GetReportButton.DesiredSize.Width);
+            double rightWidth = Math.Max(ReportParametersPanel.DesiredSize.Width, ReportProgressPanel.DesiredSize.Width);
+            if (leftWidth <= 0 || rightWidth <= 0)
+                return;
+
+            const double borderWidth = 2;
+            double minimumWidth = Math.Ceiling(leftWidth + rightWidth + borderWidth);
+            if (Math.Abs(MinWidth - minimumWidth) > 0.5)
+                MinWidth = minimumWidth;
+        }
         private void SettingsButton_Click(object sender, RoutedEventArgs e)
         {
             var window = new ReportsSettingsWindow(_preferences) { Owner = this };
@@ -140,10 +157,14 @@ namespace SigurManager
                 bool showDepartmentHierarchy = DepartmentHierarchyCheckBox.IsChecked == true;
                 bool shortenNames = ShortenNameCheckBox.IsChecked == true;
                 bool includeDescription = IncludeDescriptionCheckBox.IsChecked == true;
+                bool includeAccessPoints = IncludeAccessPointsCheckBox.IsChecked == true;
                 List<Employee> employees = await _employeeService.GetEmployeesAsync();
                 Dictionary<long, string> operatorsByEmployeeId = await _employeeService.GetEmployeeCreationOperatorsAsync();
                 Dictionary<long, string>? departmentPaths = showDepartmentHierarchy
                     ? await _employeeService.GetDepartmentPathsAsync()
+                    : null;
+                Dictionary<long, string>? accessPoints = includeAccessPoints
+                    ? await _employeeService.GetEmployeeAccessPointsAsync()
                     : null;
                 string fileName = $"Список персонала_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
                 string filePath = Path.Combine(folderPath, fileName);
@@ -154,6 +175,7 @@ namespace SigurManager
                     shortenNames,
                     includeDescription,
                     departmentPaths,
+                    accessPoints,
                     filePath));
 
                 var history = _preferences.Settings.ReportHistory;
@@ -169,7 +191,19 @@ namespace SigurManager
                         AppDialog.Show(this, "Не удалось сохранить историю: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
-                if (_preferences.Settings.OpenReportAfterSave)
+                if (_preferences.Settings.OpenReportAfterSave && _preferences.Settings.DeleteReportAfterClose)
+                {
+                    ExcelReportDeletion.OpenAndDeleteAfterClose(this, filePath, () =>
+                    {
+                        history.RemoveAll(entry => string.Equals(entry.FilePath, filePath, StringComparison.OrdinalIgnoreCase));
+                        try { _preferences.Save(); }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                        {
+                            AppDialog.Show(this, "Не удалось обновить историю: " + ex.Message, "История", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        }
+                    });
+                }
+                else if (_preferences.Settings.OpenReportAfterSave)
                     ReportFileLauncher.Open(this, filePath);
                 else
                     AppDialog.Show(this, $"Отчет сохранен:\n{filePath}", "Отчет готов", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -197,6 +231,7 @@ namespace SigurManager
             bool shortenNames,
             bool includeDescription,
             IReadOnlyDictionary<long, string>? departmentPaths,
+            IReadOnlyDictionary<long, string>? accessPoints,
             string filePath)
         {
             List<string> headers =
@@ -204,12 +239,16 @@ namespace SigurManager
                 "Тип записи", "Имя", "Отдел", "Должность/модель", "Таб. №", "Режим",
                 "Номер пропуска", "Тип пропуска", "Время выдачи", "Срок действия", "Номер телефона", "Оператор"
             ];
-            if (includeDescription)
+            int? accessPointsColumn = accessPoints is not null ? headers.Count + 1 : null;
+            if (accessPointsColumn.HasValue)
+                headers.Add("Точки доступа");
+            int? descriptionColumn = includeDescription ? headers.Count + 1 : null;
+            if (descriptionColumn.HasValue)
                 headers.Add("Примечание");
 
             using var workbook = new XLWorkbook();
             IXLWorksheet worksheet = workbook.Worksheets.Add("Список персонала");
-            FormatReportHeader(worksheet);
+            FormatReportHeader(worksheet, headers.Count);
             WriteReportColumnHeaders(worksheet, headers);
 
             int row = 6;
@@ -250,8 +289,11 @@ namespace SigurManager
 
                 if (employee.Id is long employeeId && operatorsByEmployeeId.TryGetValue(employeeId, out string? operatorLogin))
                     worksheet.Cell(row, 12).Value = operatorLogin;
-                if (includeDescription)
-                    worksheet.Cell(row, 13).Value = employee.Description;
+                if (accessPointsColumn is int pointColumn && employee.Id is long pointEmployeeId &&
+                    accessPoints!.TryGetValue(pointEmployeeId, out string? pointNames))
+                    worksheet.Cell(row, pointColumn).Value = pointNames;
+                if (descriptionColumn is int noteColumn)
+                    worksheet.Cell(row, noteColumn).Value = employee.Description;
                 row++;
             }
             worksheet.SheetView.FreezeRows(5);
@@ -264,13 +306,13 @@ namespace SigurManager
             workbook.SaveAs(filePath);
         }
 
-        private static void FormatReportHeader(IXLWorksheet worksheet)
+        private static void FormatReportHeader(IXLWorksheet worksheet, int columnCount)
         {
             worksheet.Style.Font.FontName = "Arial Cyr";
             worksheet.Style.Font.FontSize = 10;
 
             worksheet.Cell("A1").Value = "Список персонала";
-            worksheet.Range("A1:L1").Merge();
+            worksheet.Range(1, 1, 1, columnCount).Merge();
             worksheet.Cell("A1").Style.Font.Underline = XLFontUnderlineValues.Single;
             worksheet.Cell("A1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
             worksheet.Cell("A1").Style.Font.Bold = true;

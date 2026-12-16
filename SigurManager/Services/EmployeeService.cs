@@ -1,4 +1,5 @@
 using SigurManager.Models.Departments;
+using SigurManager.Models.AccessPoints;
 using SigurManager.Models.Employees;
 
 namespace SigurManager.Services
@@ -118,6 +119,54 @@ namespace SigurManager.Services
             }
 
             return paths;
+        }
+
+        internal async Task<Dictionary<long, string>> GetEmployeeAccessPointsAsync()
+        {
+            const int pageSize = 3000;
+            const string bindingsEndpoint = "/api/v1/bindings/employees-accesspoints";
+            const string pointsEndpoint = "/api/v1/accesspoints";
+            List<EmployeeAccessPointBinding> bindings = [];
+            int offset = 0;
+            while (true)
+            {
+                List<EmployeeAccessPointBinding>? page = await _apiService.GetAsync<List<EmployeeAccessPointBinding>>(
+                    $"{bindingsEndpoint}?limit={pageSize}&offset={offset}");
+                if (page is null || page.Count == 0)
+                    break;
+                bindings.AddRange(page);
+                if (page.Count < pageSize)
+                    break;
+                offset += page.Count;
+            }
+
+            if (bindings.Count == 0)
+                return [];
+
+            Dictionary<long, string> names = [];
+            offset = 0;
+            while (true)
+            {
+                List<AccessPoint>? page = await _apiService.GetAsync<List<AccessPoint>>(
+                    $"{pointsEndpoint}?limit={pageSize}&offset={offset}");
+                if (page is null || page.Count == 0)
+                    break;
+                foreach (AccessPoint point in page)
+                    if (point.Id is long id && !string.IsNullOrWhiteSpace(point.Name))
+                        names[id] = point.Name;
+                if (page.Count < pageSize)
+                    break;
+                offset += page.Count;
+            }
+
+            return bindings
+                .Where(binding => binding.EmployeeId.HasValue && binding.AccessPointId.HasValue)
+                .GroupBy(binding => binding.EmployeeId!.Value)
+                .ToDictionary(group => group.Key, group => string.Join(", ", group
+                    .Select(binding => binding.AccessPointId!.Value)
+                    .Distinct()
+                    .Select(id => names.TryGetValue(id, out string? name) ? name : $"ID {id}")
+                    .OrderBy(name => name, StringComparer.CurrentCulture)));
         }
     }
 }
