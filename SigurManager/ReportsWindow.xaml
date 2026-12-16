@@ -8,6 +8,7 @@
         Title="Sigur Manager"
         Height="450"
         Width="800"
+        MinHeight="350"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize">
@@ -104,15 +105,15 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="0"
+            <StackPanel x:Name="ReportTypePanel" Grid.Row="0"
                         Grid.Column="0"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
@@ -139,7 +140,7 @@
                              GroupName="ReportType" />
             </StackPanel>
 
-            <StackPanel Grid.Row="0"
+            <StackPanel x:Name="ReportParametersPanel" Grid.Row="0"
                         Grid.Column="1"
                         HorizontalAlignment="Left"
                         VerticalAlignment="Top"
@@ -150,7 +151,7 @@
                            Margin="0,0,0,8" />
                 <StackPanel x:Name="PersonnelOptionsPanel"
                             Margin="0,0,0,12">
-                    <Button x:Name="SelectPersonnelButton"
+                    <Button x:Name="SelectPersonnelButton" Click="SelectPersonnelButton_Click"
                             Content="Выбор персонала"
                             HorizontalAlignment="Left"
                             Padding="10,4"

@@ -23,9 +23,11 @@ namespace SigurManager.Models.Employees
         public string? Image { get; set; }
 
         [JsonPropertyName("startTime")]
+        [JsonConverter(typeof(NullableDateTimeOffsetConverter))]
         public DateTimeOffset? StartTime { get; set; }
 
         [JsonPropertyName("expirationTime")]
+        [JsonConverter(typeof(NullableDateTimeOffsetConverter))]
         public DateTimeOffset? ExpirationTime { get; set; }
     }
 }

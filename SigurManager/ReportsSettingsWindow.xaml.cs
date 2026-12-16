@@ -16,10 +16,21 @@ namespace SigurManager
             MaximizedWindowBounds.Attach(this);
             _preferences = preferences;
             OpenReportCheckBox.IsChecked = preferences.Settings.OpenReportAfterSave;
+            DeleteAfterCloseCheckBox.IsChecked = preferences.Settings.OpenReportAfterSave && preferences.Settings.DeleteReportAfterClose;
             RememberOptionsCheckBox.IsChecked = preferences.Settings.RememberReportOptions;
             HistoryListBox.ItemsSource = preferences.Settings.ReportHistory;
         }
 
+        private void OpenReportCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            if (DeleteAfterCloseCheckBox is not null && OpenReportCheckBox.IsChecked != true)
+                DeleteAfterCloseCheckBox.IsChecked = false;
+        }
+        private void DeleteAfterCloseCheckBox_Checked(object sender, RoutedEventArgs e)
+        {
+            if (OpenReportCheckBox is not null)
+                OpenReportCheckBox.IsChecked = true;
+        }
         private void OpenHistoryButton_Click(object sender, RoutedEventArgs e)
         {
             if (HistoryListBox.SelectedItem is ReportHistoryEntry entry)
@@ -156,6 +167,7 @@ namespace SigurManager
         {
             var settings = _preferences.Settings;
             settings.OpenReportAfterSave = OpenReportCheckBox.IsChecked == true;
+            settings.DeleteReportAfterClose = settings.OpenReportAfterSave && DeleteAfterCloseCheckBox.IsChecked == true;
             settings.RememberReportOptions = RememberOptionsCheckBox.IsChecked == true;
             if (!settings.RememberReportOptions)
             {

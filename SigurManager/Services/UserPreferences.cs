@@ -7,6 +7,7 @@ namespace SigurManager.Services
     {
         public string? ServerUrl { get; set; }
         public bool OpenReportAfterSave { get; set; } = true;
+        public bool DeleteReportAfterClose { get; set; }
         public bool RememberReportOptions { get; set; } = true;
         public Dictionary<string, string> ReportFolders { get; set; } = new();
         public bool ShortenNames { get; set; }

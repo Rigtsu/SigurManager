@@ -70,10 +70,12 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock Text="Отчёты" FontWeight="SemiBold" Margin="0,0,0,6" />
         <StackPanel Grid.Row="1" Margin="0,0,0,12">
-            <CheckBox x:Name="OpenReportCheckBox" Content="Открывать готовый отчёт" Margin="0,0,0,4" />
+            <CheckBox x:Name="OpenReportCheckBox" Content="Открывать готовый отчёт" Checked="OpenReportCheckBox_Changed" Unchecked="OpenReportCheckBox_Changed" Margin="0,0,0,4" />
+            <CheckBox x:Name="DeleteAfterCloseCheckBox" Content="Удалять отчёт с диска после закрытия" Margin="16,0,0,4" Checked="DeleteAfterCloseCheckBox_Checked" />
             <CheckBox x:Name="RememberOptionsCheckBox" Content="Запоминать параметры отчёта" />
         </StackPanel>
         <StackPanel Grid.Row="2" Margin="0,0,0,6">
@@ -89,8 +91,9 @@
                 <Button Content="Удалить выбранное" Padding="8,4" Margin="0,0,4,4" Click="DeleteSelectedHistoryButton_Click" />
                 <Button Content="Удалить всё" Padding="8,4" Margin="4,0,0,4" Click="DeleteAllHistoryButton_Click" />
             </UniformGrid>
-            <Button Content="Сохранить" Padding="12,4" Margin="0,4,0,0" Click="SaveButton_Click" />
         </StackPanel>
+        <Button Grid.Row="5" Content="Сохранить настройки" HorizontalAlignment="Right"
+                Padding="16,6" Margin="0,16,0,0" Click="SaveButton_Click" />
     </Grid>
         </Grid>
     </Grid>

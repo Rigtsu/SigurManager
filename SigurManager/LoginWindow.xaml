@@ -8,6 +8,8 @@
         Title="Sigur Manager"
         Height="430"
         Width="520"
+        MinWidth="520"
+        MinHeight="400"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize">
