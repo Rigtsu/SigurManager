@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using SigurManager.Models.Authorization;
 using SigurManager.Services;
 using System.Windows;
@@ -7,11 +8,13 @@ namespace SigurManager
     public partial class MainWindow : Window
     {
         private readonly AuthService _authService;
+        private readonly IServiceProvider _serviceProvider;
 
-        public MainWindow(AuthService authService)
+        public MainWindow(AuthService authService, IServiceProvider serviceProvider)
         {
             InitializeComponent();
             _authService = authService;
+            _serviceProvider = serviceProvider;
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)
@@ -39,7 +42,7 @@ namespace SigurManager
 
             if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
             {
-                StatusTextBlock.Text = "Введите имя пользователя и пароль.";
+                MessageBox.Show(this, "Введите имя пользователя и пароль.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -52,16 +55,19 @@ namespace SigurManager
                     Username = username,
                     Password = password
                 });
-
-                StatusTextBlock.Text = "Успешно: тестовый токен получен и установлен.";
+                MessageBox.Show(this, "Тестовый токен получен и установлен.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Information);
+                ReportsWindow reportsWindow = _serviceProvider.GetRequiredService<ReportsWindow>();
+                Application.Current.MainWindow = reportsWindow;
+                reportsWindow.Show();
+                Close();
             }
             catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                StatusTextBlock.Text = "Неправильный логин или пароль.";
+                MessageBox.Show(this, "Неправильный логин или пароль.", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                StatusTextBlock.Text = $"Ошибка авторизации: {ex.Message}";
+                MessageBox.Show(this, $"Ошибка авторизации: {ex.Message}", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -71,6 +77,8 @@ namespace SigurManager
         }
     }
 }
+
+
 
 
 

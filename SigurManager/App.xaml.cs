@@ -52,6 +52,7 @@ namespace SigurManager
 
                         services.AddTransient<AuthService>();
                         services.AddTransient<EmployeeService>();
+                        services.AddTransient<ReportsWindow>();
                     }).Build();
 
                 await _host.StartAsync();
