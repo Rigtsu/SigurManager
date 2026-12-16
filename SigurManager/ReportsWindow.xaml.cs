@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Microsoft.Extensions.DependencyInjection;
 using SigurManager.Models.Employees;
 using SigurManager.Services;
 using ClosedXML.Excel;
@@ -21,12 +22,28 @@ namespace SigurManager
 
         private readonly Dictionary<ReportType, string?> _reportFolders = new();
         private readonly EmployeeService _employeeService;
+        private readonly IServiceProvider _serviceProvider;
+        private readonly UserPreferencesStore _preferences;
         private ReportType _selectedReportType = ReportType.Personnel;
 
-        public ReportsWindow(EmployeeService employeeService)
+        public ReportsWindow(EmployeeService employeeService, UserPreferencesStore preferences, IServiceProvider serviceProvider)
         {
             InitializeComponent();
+            MaximizedWindowBounds.Attach(this);
             _employeeService = employeeService;
+            _serviceProvider = serviceProvider;
+            _preferences = preferences;
+            if (preferences.Settings.RememberReportOptions)
+            {
+                foreach (var folder in preferences.Settings.ReportFolders)
+                    if (Enum.TryParse(folder.Key, out ReportType type))
+                        _reportFolders[type] = folder.Value;
+                ShortenNameCheckBox.IsChecked = preferences.Settings.ShortenNames;
+                IncludeDescriptionCheckBox.IsChecked = preferences.Settings.IncludeDescription;
+                IncludeAccessPointsCheckBox.IsChecked = preferences.Settings.IncludeAccessPoints;
+                DepartmentHierarchyCheckBox.IsChecked = preferences.Settings.DepartmentHierarchy;
+            }
+            Closing += (_, _) => SaveReportOptions();
 
             PersonnelReportRadioButton.Checked += ReportTypeRadioButton_Checked;
             FleetReportRadioButton.Checked += ReportTypeRadioButton_Checked;
@@ -35,6 +52,34 @@ namespace SigurManager
             FolderPathTextBox.Text = _reportFolders.GetValueOrDefault(_selectedReportType) ?? string.Empty;
             PersonnelOptionsPanel.Visibility = Visibility.Visible;
             FolderPathTextBox.TextChanged += FolderPathTextBox_TextChanged;
+        }
+
+        private void SettingsButton_Click(object sender, RoutedEventArgs e)
+        {
+            var window = new ReportsSettingsWindow(_preferences) { Owner = this };
+            window.ShowDialog();
+        }
+
+        private void SaveReportOptions()
+        {
+            var settings = _preferences.Settings;
+            if (!settings.RememberReportOptions)
+                return;
+            settings.ReportFolders = _reportFolders
+                .Where(pair => !string.IsNullOrWhiteSpace(pair.Value))
+                .ToDictionary(pair => pair.Key.ToString(), pair => pair.Value!);
+            settings.ShortenNames = ShortenNameCheckBox.IsChecked == true;
+            settings.IncludeDescription = IncludeDescriptionCheckBox.IsChecked == true;
+            settings.IncludeAccessPoints = IncludeAccessPointsCheckBox.IsChecked == true;
+            settings.DepartmentHierarchy = DepartmentHierarchyCheckBox.IsChecked == true;
+            try
+            {
+                _preferences.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                AppDialog.Show(this, "Не удалось сохранить параметры: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void ReportTypeRadioButton_Checked(object sender, RoutedEventArgs e)
@@ -75,21 +120,20 @@ namespace SigurManager
         {
             if (_selectedReportType != ReportType.Personnel)
             {
-                MessageBox.Show(this, "Этот тип отчета пока не реализован.", "Отчет", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, "Этот тип отчета пока не реализован.", "Отчет", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             string folderPath = FolderPathTextBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
             {
-                MessageBox.Show(this, "Укажите существующую папку для сохранения отчета.", "Папка не выбрана", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Укажите существующую папку для сохранения отчета.", "Папка не выбрана", MessageBoxButton.OK, MessageBoxImage.Warning);
                 FolderPathTextBox.Focus();
                 return;
             }
 
-            Button? reportButton = sender as Button;
-            if (reportButton is not null)
-                reportButton.IsEnabled = false;
+            GetReportButton.IsEnabled = false;
+            ReportProgressPanel.Visibility = Visibility.Visible;
 
             try
             {
@@ -104,30 +148,46 @@ namespace SigurManager
                 string fileName = $"Список персонала_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
                 string filePath = Path.Combine(folderPath, fileName);
 
-                CreatePersonnelReport(
+                await Task.Run(() => CreatePersonnelReport(
                     employees,
                     operatorsByEmployeeId,
                     shortenNames,
                     includeDescription,
                     departmentPaths,
-                    filePath);
+                    filePath));
 
-                MessageBox.Show(this, $"Отчет сохранен:\n{filePath}", "Отчет готов", MessageBoxButton.OK, MessageBoxImage.Information);
+                var history = _preferences.Settings.ReportHistory;
+                history.Insert(0, new ReportHistoryEntry { FilePath = filePath, CreatedAt = DateTime.Now });
+                if (history.Count > 100)
+                    history.RemoveRange(100, history.Count - 100);
+                SaveReportOptions();
+                if (!_preferences.Settings.RememberReportOptions)
+                {
+                    try { _preferences.Save(); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        AppDialog.Show(this, "Не удалось сохранить историю: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+                }
+                if (_preferences.Settings.OpenReportAfterSave)
+                    ReportFileLauncher.Open(this, filePath);
+                else
+                    AppDialog.Show(this, $"Отчет сохранен:\n{filePath}", "Отчет готов", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                MessageBox.Show(this,
+                AppDialog.Show(this,
                     "Ошибка 404. Сервер не нашёл запрошенный ресурс. Проверьте адрес API и наличие маршрутов сотрудников, аудита и отделов.",
                     "Ресурс не найден", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"Не удалось сформировать отчет: {ex.Message}", "Ошибка отчета", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppDialog.Show(this, $"Не удалось сформировать отчет: {ex.Message}", "Ошибка отчета", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                if (reportButton is not null)
-                    reportButton.IsEnabled = true;
+                GetReportButton.IsEnabled = true;
+                ReportProgressPanel.Visibility = Visibility.Collapsed;
             }
         }
 
@@ -149,46 +209,8 @@ namespace SigurManager
 
             using var workbook = new XLWorkbook();
             IXLWorksheet worksheet = workbook.Worksheets.Add("Список персонала");
-            worksheet.Style.Font.FontName = "Arial Cyr";
-            worksheet.Style.Font.FontSize = 10;
-
-            worksheet.Cell("A1").Value = "Список персонала";
-            worksheet.Range("A1:L1").Merge();
-            worksheet.Cell("A1").Style.Font.Underline = XLFontUnderlineValues.Single;
-            worksheet.Cell("A1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-            worksheet.Cell("A1").Style.Font.Bold = true;
-            worksheet.Cell("A1").Style.Font.FontSize = 12;
-
-            worksheet.Cell("B3").Style.Font.Bold = true;
-            worksheet.Cell("B3").Style.Font.Italic = true;
-            worksheet.Cell("B3").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-            worksheet.Cell("B3").Style.Border.SetTopBorder(XLBorderStyleValues.Medium)
-            .Border.SetRightBorder(XLBorderStyleValues.Thin)
-            .Border.SetBottomBorder(XLBorderStyleValues.Medium)
-            .Border.SetLeftBorder(XLBorderStyleValues.Medium);
-            worksheet.Cell("B3").Value = "Дата составления:";
-            worksheet.Cell("C3").Value = DateTime.Now;
-            worksheet.Cell("C3").Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
-            worksheet.Cell("C3").Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
-            worksheet.Cell("C3").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-            worksheet.Cell("C3").Style.Border.SetTopBorder(XLBorderStyleValues.Medium)
-            .Border.SetRightBorder(XLBorderStyleValues.Medium)
-            .Border.SetBottomBorder(XLBorderStyleValues.Medium);
-
-
-            for (int column = 1; column <= headers.Count; column++)
-            {
-                IXLCell cell = worksheet.Cell(5, column);
-                cell.Value = headers[column - 1];
-                cell.Style.Fill.BackgroundColor = XLColor.LightGray;
-                cell.Style.Font.Bold = true;
-                cell.Style.Alignment.WrapText = true;
-                worksheet.Column(column).Width = 23;
-                worksheet.Cell(5, column).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
-                worksheet.Cell(5, column).Style.Border.SetTopBorder(XLBorderStyleValues.Medium)
-                .Border.SetRightBorder(XLBorderStyleValues.Thin)
-                .Border.SetBottomBorder(XLBorderStyleValues.Medium);
-            }
+            FormatReportHeader(worksheet);
+            WriteReportColumnHeaders(worksheet, headers);
 
             int row = 6;
             foreach (Employee employee in employees)
@@ -234,7 +256,56 @@ namespace SigurManager
             }
             worksheet.SheetView.FreezeRows(5);
             worksheet.Range(5, 1, Math.Max(5, row - 1), headers.Count);
+            for (int column = 1; column <= headers.Count; column++)
+            {
+                worksheet.Column(column).AdjustToContents(5, Math.Max(5, row - 1), 23, 255);
+            }
+
             workbook.SaveAs(filePath);
+        }
+
+        private static void FormatReportHeader(IXLWorksheet worksheet)
+        {
+            worksheet.Style.Font.FontName = "Arial Cyr";
+            worksheet.Style.Font.FontSize = 10;
+
+            worksheet.Cell("A1").Value = "Список персонала";
+            worksheet.Range("A1:L1").Merge();
+            worksheet.Cell("A1").Style.Font.Underline = XLFontUnderlineValues.Single;
+            worksheet.Cell("A1").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            worksheet.Cell("A1").Style.Font.Bold = true;
+            worksheet.Cell("A1").Style.Font.FontSize = 12;
+
+            worksheet.Cell("B3").Style.Font.Bold = true;
+            worksheet.Cell("B3").Style.Font.Italic = true;
+            worksheet.Cell("B3").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+            worksheet.Cell("B3").Style.Border.SetTopBorder(XLBorderStyleValues.Medium)
+            .Border.SetRightBorder(XLBorderStyleValues.Thin)
+            .Border.SetBottomBorder(XLBorderStyleValues.Medium)
+            .Border.SetLeftBorder(XLBorderStyleValues.Medium);
+            worksheet.Cell("B3").Value = "Дата составления:";
+            worksheet.Cell("C3").Value = DateTime.Now;
+            worksheet.Cell("C3").Style.DateFormat.Format = "dd.MM.yyyy HH:mm";
+            worksheet.Cell("C3").Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+            worksheet.Cell("C3").Style.Border.SetTopBorder(XLBorderStyleValues.Medium)
+            .Border.SetRightBorder(XLBorderStyleValues.Medium)
+            .Border.SetBottomBorder(XLBorderStyleValues.Medium);
+        }
+
+        private static void WriteReportColumnHeaders(IXLWorksheet worksheet, IReadOnlyList<string> headers)
+        {
+            for (int column = 1; column <= headers.Count; column++)
+            {
+                IXLCell cell = worksheet.Cell(5, column);
+                cell.Value = headers[column - 1];
+                cell.Style.Fill.BackgroundColor = XLColor.LightGray;
+                cell.Style.Font.Bold = true;
+                cell.Style.Alignment.WrapText = true;
+                worksheet.Cell(5, column).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                worksheet.Cell(5, column).Style.Border.SetTopBorder(XLBorderStyleValues.Medium)
+                .Border.SetRightBorder(XLBorderStyleValues.Thin)
+                .Border.SetBottomBorder(XLBorderStyleValues.Medium);
+            }
         }
 
         private static string? ShortenEmployeeName(string? fullName)
@@ -248,6 +319,17 @@ namespace SigurManager
 
             string initials = string.Concat(parts.Skip(1).Select(part => $"{char.ToUpperInvariant(part[0])}."));
             return $"{parts[0]} {initials}";
+        }
+
+        private void BackButton_Click(object sender, RoutedEventArgs e)
+        {
+            LoginWindow loginWindow = ActivatorUtilities.CreateInstance<LoginWindow>(_serviceProvider);
+            loginWindow.WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Maximized
+                : WindowState.Normal;
+            Application.Current.MainWindow = loginWindow;
+            loginWindow.Show();
+            Close();
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)
@@ -270,6 +352,7 @@ namespace SigurManager
         }
     }
 }
+
 
 
 

@@ -46,6 +46,7 @@
         </Style>
     </Window.Resources>
 
+    <Border BorderBrush="#CC4800" BorderThickness="1" SnapsToDevicePixels="True">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="40" />
@@ -58,14 +59,28 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource TitleBarButtonStyle}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="BackButton_Click" ToolTip="Назад к входу"
+                        AutomationProperties.Name="Назад к входу">
+                    <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                </Button>
             <TextBlock Text="Sigur Manager"
                        Margin="14,0,0,0"
                        VerticalAlignment="Center"
                        Foreground="White"
                        FontSize="14"
                        FontWeight="SemiBold" />
+            </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Style="{StaticResource TitleBarButtonStyle}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="SettingsButton_Click" ToolTip="Настройки отчётов"
+                        AutomationProperties.Name="Настройки отчётов">
+                    <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                </Button>
                 <Button Style="{StaticResource TitleBarButtonStyle}"
                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
                         Click="MinimizeButton_Click"
@@ -143,7 +158,7 @@
                     <CheckBox x:Name="ShortenNameCheckBox"
                               Content="Сокращать ФИО до фамилии и инициалов"
                               Margin="0,0,0,4" />
-                    <CheckBox Content="Колонка &quot;Точки доступа&quot;"
+                    <CheckBox x:Name="IncludeAccessPointsCheckBox" Content="Колонка &quot;Точки доступа&quot;"
                               Margin="0,0,0,4" />
                     <CheckBox x:Name="IncludeDescriptionCheckBox"
                               Content="Колонка &quot;Примечание&quot;"
@@ -163,6 +178,11 @@
                 </DockPanel>
             </StackPanel>
 
+            <StackPanel Grid.Row="1" Grid.Column="1" x:Name="ReportProgressPanel"
+                        Visibility="Collapsed" VerticalAlignment="Center" Margin="24,0,24,24">
+                <TextBlock Text="Формирование отчёта..." Margin="0,0,0,4" />
+                <ProgressBar Height="5" IsIndeterminate="True" />
+            </StackPanel>
             <Button Grid.Row="1"
                     Grid.Column="0"
                     x:Name="GetReportButton"
@@ -174,7 +194,9 @@
                     Click="GetReportButton_Click" />
         </Grid>
     </Grid>
+    </Border>
 </Window>
+
 
 
 
