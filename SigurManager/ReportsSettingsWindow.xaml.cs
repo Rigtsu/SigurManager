@@ -13,6 +13,7 @@ namespace SigurManager
         public ReportsSettingsWindow(UserPreferencesStore preferences)
         {
             InitializeComponent();
+            MaximizedWindowBounds.Attach(this);
             _preferences = preferences;
             OpenReportCheckBox.IsChecked = preferences.Settings.OpenReportAfterSave;
             RememberOptionsCheckBox.IsChecked = preferences.Settings.RememberReportOptions;
@@ -24,7 +25,7 @@ namespace SigurManager
             if (HistoryListBox.SelectedItem is ReportHistoryEntry entry)
                 OpenHistoryEntry(entry);
             else
-                MessageBox.Show(this, "Выберите отчёт в истории.", "История", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, "Выберите отчёт в истории.", "История", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         private void HistoryListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -44,7 +45,7 @@ namespace SigurManager
             {
                 _preferences.Settings.ReportHistory.Remove(entry);
                 RefreshAndSaveHistory();
-                MessageBox.Show(this, "Файл не найден. Запись удалена из истории.", "История", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, "Файл не найден. Запись удалена из истории.", "История", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -62,7 +63,7 @@ namespace SigurManager
             var selected = HistoryListBox.SelectedItems.Cast<ReportHistoryEntry>().ToList();
             if (selected.Count == 0)
             {
-                MessageBox.Show(this, "Выберите записи для удаления.", "История", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, "Выберите записи для удаления.", "История", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
@@ -85,7 +86,7 @@ namespace SigurManager
                 string message = deleteFiles
                     ? "Удалить записи и соответствующие файлы Excel с диска? Файлы будут удалены без перемещения в корзину."
                     : "Удалить все записи истории? Файлы Excel останутся на диске.";
-                if (MessageBox.Show(this, message, "Удаление отчётов", MessageBoxButton.YesNo,
+                if (AppDialog.Show(this, message, "Удаление отчётов", MessageBoxButton.YesNo,
                     MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                     return;
             }
@@ -117,7 +118,7 @@ namespace SigurManager
 
             RefreshAndSaveHistory();
             if (failures > 0)
-                MessageBox.Show(this, "Не удалось удалить файлов: " + failures + ". Эти записи оставлены в истории.",
+                AppDialog.Show(this, "Не удалось удалить файлов: " + failures + ". Эти записи оставлены в истории.",
                     "Удаление отчётов", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
@@ -147,7 +148,7 @@ namespace SigurManager
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(this, "Не удалось сохранить историю: " + ex.Message, "История", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Не удалось сохранить историю: " + ex.Message, "История", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -171,7 +172,7 @@ namespace SigurManager
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(this, "Не удалось сохранить настройки: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Не удалось сохранить настройки: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)

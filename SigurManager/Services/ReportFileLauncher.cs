@@ -16,7 +16,7 @@ namespace SigurManager.Services
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, "Не удалось открыть отчёт: " + ex.Message, "Открытие отчёта", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(owner, "Не удалось открыть отчёт: " + ex.Message, "Открытие отчёта", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
     }

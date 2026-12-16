@@ -59,12 +59,20 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource TitleBarButtonStyle}"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="BackButton_Click" ToolTip="Назад к входу"
+                        AutomationProperties.Name="Назад к входу">
+                    <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" FontSize="16" />
+                </Button>
             <TextBlock Text="Sigur Manager"
                        Margin="14,0,0,0"
                        VerticalAlignment="Center"
                        Foreground="White"
                        FontSize="14"
                        FontWeight="SemiBold" />
+            </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <Button Style="{StaticResource TitleBarButtonStyle}"
@@ -188,6 +196,7 @@
     </Grid>
     </Border>
 </Window>
+
 
 
 

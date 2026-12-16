@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using Microsoft.Extensions.DependencyInjection;
 using SigurManager.Models.Employees;
 using SigurManager.Services;
 using ClosedXML.Excel;
@@ -21,13 +22,16 @@ namespace SigurManager
 
         private readonly Dictionary<ReportType, string?> _reportFolders = new();
         private readonly EmployeeService _employeeService;
+        private readonly IServiceProvider _serviceProvider;
         private readonly UserPreferencesStore _preferences;
         private ReportType _selectedReportType = ReportType.Personnel;
 
-        public ReportsWindow(EmployeeService employeeService, UserPreferencesStore preferences)
+        public ReportsWindow(EmployeeService employeeService, UserPreferencesStore preferences, IServiceProvider serviceProvider)
         {
             InitializeComponent();
+            MaximizedWindowBounds.Attach(this);
             _employeeService = employeeService;
+            _serviceProvider = serviceProvider;
             _preferences = preferences;
             if (preferences.Settings.RememberReportOptions)
             {
@@ -74,7 +78,7 @@ namespace SigurManager
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show(this, "Не удалось сохранить параметры: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Не удалось сохранить параметры: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -116,14 +120,14 @@ namespace SigurManager
         {
             if (_selectedReportType != ReportType.Personnel)
             {
-                MessageBox.Show(this, "Этот тип отчета пока не реализован.", "Отчет", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, "Этот тип отчета пока не реализован.", "Отчет", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             string folderPath = FolderPathTextBox.Text.Trim();
             if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
             {
-                MessageBox.Show(this, "Укажите существующую папку для сохранения отчета.", "Папка не выбрана", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Укажите существующую папку для сохранения отчета.", "Папка не выбрана", MessageBoxButton.OK, MessageBoxImage.Warning);
                 FolderPathTextBox.Focus();
                 return;
             }
@@ -162,23 +166,23 @@ namespace SigurManager
                     try { _preferences.Save(); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        MessageBox.Show(this, "Не удалось сохранить историю: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        AppDialog.Show(this, "Не удалось сохранить историю: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
                 if (_preferences.Settings.OpenReportAfterSave)
                     ReportFileLauncher.Open(this, filePath);
                 else
-                    MessageBox.Show(this, $"Отчет сохранен:\n{filePath}", "Отчет готов", MessageBoxButton.OK, MessageBoxImage.Information);
+                    AppDialog.Show(this, $"Отчет сохранен:\n{filePath}", "Отчет готов", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                MessageBox.Show(this,
+                AppDialog.Show(this,
                     "Ошибка 404. Сервер не нашёл запрошенный ресурс. Проверьте адрес API и наличие маршрутов сотрудников, аудита и отделов.",
                     "Ресурс не найден", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"Не удалось сформировать отчет: {ex.Message}", "Ошибка отчета", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppDialog.Show(this, $"Не удалось сформировать отчет: {ex.Message}", "Ошибка отчета", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -317,6 +321,17 @@ namespace SigurManager
             return $"{parts[0]} {initials}";
         }
 
+        private void BackButton_Click(object sender, RoutedEventArgs e)
+        {
+            LoginWindow loginWindow = ActivatorUtilities.CreateInstance<LoginWindow>(_serviceProvider);
+            loginWindow.WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Maximized
+                : WindowState.Normal;
+            Application.Current.MainWindow = loginWindow;
+            loginWindow.Show();
+            Close();
+        }
+
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)
         {
             WindowState = WindowState.Minimized;
@@ -337,6 +352,7 @@ namespace SigurManager
         }
     }
 }
+
 
 
 

@@ -18,6 +18,7 @@ namespace SigurManager
         public LoginSettingsWindow(UserPreferencesStore preferences, WindowsCredentialStore credentials, IConfiguration configuration)
         {
             InitializeComponent();
+            MaximizedWindowBounds.Attach(this);
             _preferences = preferences;
             _credentials = credentials;
             _currentServer = configuration["ApiSettings:BaseUrl"] ?? string.Empty;
@@ -48,7 +49,7 @@ namespace SigurManager
             }
             catch (Win32Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "Ошибка удаления", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, ex.Message, "Ошибка удаления", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -59,7 +60,7 @@ namespace SigurManager
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
                 !string.IsNullOrEmpty(uri.UserInfo))
             {
-                MessageBox.Show(this, "Введите корректный HTTP или HTTPS адрес без учётных данных.", "Адрес сервера", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Введите корректный HTTP или HTTPS адрес без учётных данных.", "Адрес сервера", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -71,7 +72,7 @@ namespace SigurManager
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
             {
-                MessageBox.Show(this, "Не удалось сохранить настройки или перезапустить приложение: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Не удалось сохранить настройки или перезапустить приложение: " + ex.Message, "Настройки", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
         private static void RestartApplication()

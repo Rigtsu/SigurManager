@@ -75,7 +75,7 @@ namespace SigurManager
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
+                AppDialog.Show(
                     ex.ToString(),
                     "Ошибка запуска приложения",
                     MessageBoxButton.OK,

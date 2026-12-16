@@ -14,6 +14,7 @@ namespace SigurManager
         public LoginWindow(AuthService authService, IServiceProvider serviceProvider, WindowsCredentialStore credentialStore)
         {
             InitializeComponent();
+            MaximizedWindowBounds.Attach(this);
             _authService = authService;
             _serviceProvider = serviceProvider;
             _credentialStore = credentialStore;
@@ -30,7 +31,7 @@ namespace SigurManager
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                MessageBox.Show(this, $"Не удалось загрузить сохранённые данные: {ex.Message}", "Запомнить логин и пароль", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, $"Не удалось загрузить сохранённые данные: {ex.Message}", "Запомнить логин и пароль", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
             RememberCredentialsCheckBox.Unchecked += RememberCredentialsCheckBox_Unchecked;
@@ -62,7 +63,7 @@ namespace SigurManager
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
-                MessageBox.Show(this, $"Не удалось удалить сохранённые данные: {ex.Message}", "Запомнить логин и пароль", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, $"Не удалось удалить сохранённые данные: {ex.Message}", "Запомнить логин и пароль", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -104,9 +105,9 @@ namespace SigurManager
             string username = UsernameTextBox.Text.Trim();
             string password = ShowPasswordCheckBox.IsChecked == true ? VisiblePasswordTextBox.Text : PasswordBox.Password;
 
-            if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+            if (string.IsNullOrWhiteSpace(username))
             {
-                MessageBox.Show(this, "Введите имя пользователя и пароль.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Введите имя пользователя.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -127,10 +128,10 @@ namespace SigurManager
                     }
                     catch (System.ComponentModel.Win32Exception ex)
                     {
-                        MessageBox.Show(this, $"Не удалось сохранить данные: {ex.Message}", "Запомнить логин и пароль", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        AppDialog.Show(this, $"Не удалось сохранить данные: {ex.Message}", "Запомнить логин и пароль", MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
-                MessageBox.Show(this, "Тестовый токен получен и установлен.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppDialog.Show(this, "Тестовый токен получен и установлен.", "Проверка авторизации", MessageBoxButton.OK, MessageBoxImage.Information);
                 ReportsWindow reportsWindow = _serviceProvider.GetRequiredService<ReportsWindow>();
                 Application.Current.MainWindow = reportsWindow;
                 reportsWindow.Show();
@@ -138,11 +139,11 @@ namespace SigurManager
             }
             catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
-                MessageBox.Show(this, "Неправильный логин или пароль.", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
+                AppDialog.Show(this, "Неправильный логин или пароль.", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"Ошибка авторизации: {ex.Message}", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Error);
+                AppDialog.Show(this, $"Ошибка авторизации: {ex.Message}", "Ошибка авторизации", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
