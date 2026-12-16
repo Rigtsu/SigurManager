@@ -3,6 +3,8 @@ using SigurManager.Models.Employees;
 using SigurManager.Services;
 using ClosedXML.Excel;
 using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -91,14 +93,32 @@ namespace SigurManager
 
             try
             {
+                bool showDepartmentHierarchy = DepartmentHierarchyCheckBox.IsChecked == true;
+                bool shortenNames = ShortenNameCheckBox.IsChecked == true;
+                bool includeDescription = IncludeDescriptionCheckBox.IsChecked == true;
                 List<Employee> employees = await _employeeService.GetEmployeesAsync();
                 Dictionary<long, string> operatorsByEmployeeId = await _employeeService.GetEmployeeCreationOperatorsAsync();
+                Dictionary<long, string>? departmentPaths = showDepartmentHierarchy
+                    ? await _employeeService.GetDepartmentPathsAsync()
+                    : null;
                 string fileName = $"Список персонала_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
                 string filePath = Path.Combine(folderPath, fileName);
 
-                CreatePersonnelReport(employees, operatorsByEmployeeId, filePath);
+                CreatePersonnelReport(
+                    employees,
+                    operatorsByEmployeeId,
+                    shortenNames,
+                    includeDescription,
+                    departmentPaths,
+                    filePath);
 
                 MessageBox.Show(this, $"Отчет сохранен:\n{filePath}", "Отчет готов", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+            {
+                MessageBox.Show(this,
+                    "Ошибка 404. Сервер не нашёл запрошенный ресурс. Проверьте адрес API и наличие маршрутов сотрудников, аудита и отделов.",
+                    "Ресурс не найден", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
@@ -114,13 +134,18 @@ namespace SigurManager
         private static void CreatePersonnelReport(
             IReadOnlyCollection<Employee> employees,
             IReadOnlyDictionary<long, string> operatorsByEmployeeId,
+            bool shortenNames,
+            bool includeDescription,
+            IReadOnlyDictionary<long, string>? departmentPaths,
             string filePath)
         {
-            string[] headers =
+            List<string> headers =
             [
                 "Тип записи", "Имя", "Отдел", "Должность/модель", "Таб. №", "Режим",
                 "Номер пропуска", "Тип пропуска", "Время выдачи", "Срок действия", "Номер телефона", "Оператор"
             ];
+            if (includeDescription)
+                headers.Add("Примечание");
 
             using var workbook = new XLWorkbook();
             IXLWorksheet worksheet = workbook.Worksheets.Add("Список персонала");
@@ -151,7 +176,7 @@ namespace SigurManager
             .Border.SetBottomBorder(XLBorderStyleValues.Medium);
 
 
-            for (int column = 1; column <= headers.Length; column++)
+            for (int column = 1; column <= headers.Count; column++)
             {
                 IXLCell cell = worksheet.Cell(5, column);
                 cell.Value = headers[column - 1];
@@ -170,8 +195,11 @@ namespace SigurManager
             {
                 Identifiers? identifier = employee.Identifiers?.FirstOrDefault();
                 worksheet.Cell(row, 1).Value = "Employee";
-                worksheet.Cell(row, 2).Value = employee.Name;
-                worksheet.Cell(row, 3).Value = employee.DepartmentName;
+                worksheet.Cell(row, 2).Value = shortenNames ? ShortenEmployeeName(employee.Name) : employee.Name;
+                worksheet.Cell(row, 3).Value = employee.DepartmentId is long departmentId &&
+                    departmentPaths is not null && departmentPaths.TryGetValue(departmentId, out string? departmentPath)
+                    ? departmentPath
+                    : employee.DepartmentName;
                 worksheet.Cell(row, 4).Value = employee.PositionName;
                 worksheet.Cell(row, 5).Value = employee.TabId;
                 worksheet.Cell(row, 6).Value = employee.IsBlocked switch
@@ -200,11 +228,26 @@ namespace SigurManager
 
                 if (employee.Id is long employeeId && operatorsByEmployeeId.TryGetValue(employeeId, out string? operatorLogin))
                     worksheet.Cell(row, 12).Value = operatorLogin;
+                if (includeDescription)
+                    worksheet.Cell(row, 13).Value = employee.Description;
                 row++;
             }
             worksheet.SheetView.FreezeRows(5);
-            worksheet.Range(5, 1, Math.Max(5, row - 1), headers.Length);
+            worksheet.Range(5, 1, Math.Max(5, row - 1), headers.Count);
             workbook.SaveAs(filePath);
+        }
+
+        private static string? ShortenEmployeeName(string? fullName)
+        {
+            if (string.IsNullOrWhiteSpace(fullName))
+                return fullName;
+
+            string[] parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 1)
+                return parts[0];
+
+            string initials = string.Concat(parts.Skip(1).Select(part => $"{char.ToUpperInvariant(part[0])}."));
+            return $"{parts[0]} {initials}";
         }
 
         private void MinimizeButton_Click(object sender, RoutedEventArgs e)

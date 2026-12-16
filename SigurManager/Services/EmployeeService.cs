@@ -1,3 +1,4 @@
+using SigurManager.Models.Departments;
 using SigurManager.Models.Employees;
 
 namespace SigurManager.Services
@@ -7,6 +8,7 @@ namespace SigurManager.Services
         private const int PageSize = 50;
         private const string EmployeesEndpoint = "/api/v1/employees";
         private const string AuditEndpoint = "/api/v1/audit";
+        private const string DepartmentsEndpoint = "/api/v1/departments";
         private const int AuditPageSize = 3000;
 
         private readonly ApiService _apiService;
@@ -70,6 +72,52 @@ namespace SigurManager.Services
             }
 
             return operatorsByEmployeeId;
+        }
+
+        internal async Task<Dictionary<long, string>> GetDepartmentPathsAsync()
+        {
+            Dictionary<long, Department> departments = [];
+            int offset = 0;
+            const int pageSize = 3000;
+
+            while (true)
+            {
+                List<Department>? page = await _apiService.GetAsync<List<Department>>(
+                    $"{DepartmentsEndpoint}?limit={pageSize}&offset={offset}");
+                if (page is null || page.Count == 0)
+                    break;
+
+                foreach (Department department in page)
+                    if (department.Id is long id)
+                        departments[id] = department;
+
+                if (page.Count < pageSize)
+                    break;
+
+                offset += page.Count;
+            }
+
+            Dictionary<long, string> paths = [];
+            foreach (long id in departments.Keys)
+            {
+                List<string> names = [];
+                HashSet<long> visited = [];
+                long currentId = id;
+
+                while (currentId != 0 && visited.Add(currentId) &&
+                       departments.TryGetValue(currentId, out Department? department))
+                {
+                    if (!string.IsNullOrWhiteSpace(department.Name))
+                        names.Add(department.Name);
+                    currentId = department.ParentId ?? 0;
+                }
+
+                names.Reverse();
+                if (names.Count > 0)
+                    paths[id] = string.Join(" / ", names);
+            }
+
+            return paths;
         }
     }
 }

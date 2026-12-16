@@ -140,13 +140,15 @@
                             HorizontalAlignment="Left"
                             Padding="10,4"
                             Margin="0,0,0,8" />
-                    <CheckBox Content="Сокращать ФИО до фамилии и инициалов"
+                    <CheckBox x:Name="ShortenNameCheckBox"
+                              Content="Сокращать ФИО до фамилии и инициалов"
                               Margin="0,0,0,4" />
                     <CheckBox Content="Колонка &quot;Точки доступа&quot;"
                               Margin="0,0,0,4" />
-                    <CheckBox Content="Колонка &quot;Примечание&quot;"
+                    <CheckBox x:Name="IncludeDescriptionCheckBox"
+                              Content="Колонка &quot;Примечание&quot;"
                               Margin="0,0,0,4" />
-                    <CheckBox Content="Показывать вложенность отдела" />
+                    <CheckBox x:Name="DepartmentHierarchyCheckBox" Content="Показывать вложенность отдела" />
                 </StackPanel>
                 <TextBlock Text="Папка для сохранения:"
                            Margin="0,0,0,4" />
