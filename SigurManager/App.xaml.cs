@@ -22,6 +22,7 @@ namespace SigurManager
 
             try
             {
+                var preferences = new UserPreferencesStore();
                 _host = Host.CreateDefaultBuilder()
                     .ConfigureAppConfiguration((context, config) =>
                     {
@@ -29,6 +30,15 @@ namespace SigurManager
                             "appsettings.local.json",
                             optional: true,
                             reloadOnChange: true);
+                        if (!string.IsNullOrWhiteSpace(preferences.Settings.ServerUrl) &&
+                            Uri.TryCreate(preferences.Settings.ServerUrl, UriKind.Absolute, out Uri? serverUri) &&
+                            (serverUri.Scheme == Uri.UriSchemeHttp || serverUri.Scheme == Uri.UriSchemeHttps))
+                        {
+                            config.AddInMemoryCollection(new Dictionary<string, string?>
+                            {
+                                ["ApiSettings:BaseUrl"] = serverUri.ToString()
+                            });
+                        }
                     })
                     .ConfigureLogging(logging =>
                     {
@@ -38,6 +48,7 @@ namespace SigurManager
                     .ConfigureServices((context, services) =>
                     {
                         IConfiguration configuration = context.Configuration;
+                        services.AddSingleton(preferences);
                         services.AddSingleton<AuthTokenProvider>();
 
                         services.AddHttpClient<ApiService>(client =>
@@ -51,6 +62,7 @@ namespace SigurManager
                         });
 
                         services.AddTransient<AuthService>();
+                        services.AddSingleton<WindowsCredentialStore>();
                         services.AddTransient<EmployeeService>();
                         services.AddTransient<ReportsWindow>();
                     }).Build();
@@ -58,8 +70,8 @@ namespace SigurManager
                 await _host.StartAsync();
 
 
-                MainWindow mainWindow = ActivatorUtilities.CreateInstance<MainWindow>(_host.Services);
-                mainWindow.Show();
+                LoginWindow loginWindow = ActivatorUtilities.CreateInstance<LoginWindow>(_host.Services);
+                loginWindow.Show();
             }
             catch (Exception ex)
             {
